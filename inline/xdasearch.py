@@ -12,6 +12,7 @@ from .. import get_string, async_searcher, in_pattern, InlinePlugin
 
 # Inspired by @FindXDaBot
 
+
 @in_pattern("xda", owner=True)
 async def xda_dev(event):
     QUERY = event.text.split(maxsplit=1)

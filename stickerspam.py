@@ -19,10 +19,10 @@ from telethon.tl.functions.messages import GetStickerSetRequest
 from telethon.tl.types import InputStickerSetID, InputStickerSetShortName
 from telethon.utils import get_input_document
 
-from . import *
+from . import ultroid_cmd
 
 
-@ultroid_cmd(pattern="sspam ?(.*)")
+@ultroid_cmd(pattern="sspam ?(.*)", fullsudo=True)
 async def _(e):
     match = e.pattern_match.group(1)
     x = await e.get_reply_message()
@@ -47,7 +47,7 @@ async def _(e):
     try:
         match = int(match)
     except ValueError:
-        match = None
+        match = 1
     for xx in docs:
         if match:
             await asyncio.sleep(match)

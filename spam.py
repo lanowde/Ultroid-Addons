@@ -27,7 +27,7 @@ import asyncio
 from . import *
 
 
-@ultroid_cmd(pattern="tspam")
+@ultroid_cmd(pattern="tspam", fullsudo=True)
 async def tmeme(e):
     tspam = str(e.text[7:])
     message = tspam.replace(" ", "")
@@ -36,7 +36,7 @@ async def tmeme(e):
     await e.delete()
 
 
-@ultroid_cmd(pattern="spam")
+@ultroid_cmd(pattern="spam", fullsudo=True)
 async def spammer(e):
     message = e.text
     if e.reply_to:
@@ -54,7 +54,8 @@ async def spammer(e):
             return await eod(e, "`Use bigspam cmd`")
     except BaseException:
         return await eod(e, "`Use in Proper Format`")
-    await asyncio.wait([e.respond(spam_message) for i in range(counter)])
+    for i in range(counter):
+        await e.respond(spam_message)
     await e.delete()
 
 
@@ -74,11 +75,11 @@ async def bigspam(e):
         counter = int(counter)
     except BaseException:
         return await eod(e, "`Use in Proper Format`")
-    await asyncio.wait([e.respond(spam_message) for i in range(counter)])
+    [await e.respond(spam_message) for i in range(counter)]
     await e.delete()
 
 
-@ultroid_cmd(pattern="delayspam ?(.*)")
+@ultroid_cmd(pattern="delayspam ?(.*)", fullsudo=True)
 async def delayspammer(e):
     try:
         args = e.text.split(" ", 3)

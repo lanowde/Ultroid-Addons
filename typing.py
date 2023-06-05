@@ -16,11 +16,11 @@
 
 import asyncio
 
-from . import *
+from . import ultroid_cmd
 
 
 @ultroid_cmd(pattern="type ?(.*)", fullsudo=True)
-async def _(event):
+async def typing(event):
     input_str = event.pattern_match.group(1)
     if not input_str:
         return await event.eor("Give me something to type !")

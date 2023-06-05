@@ -11,24 +11,20 @@
 
 • `{i}test`
     Test Your Server Speed.
-
 """
 
 from datetime import datetime
 
 import speedtest
 
-from . import *
+from . import ultroid_cmd, humanbytes
 
 
-@ultroid_cmd(pattern="test ?(.*)")
+@ultroid_cmd(pattern="(speed)?test( (.*)|$)")
 async def _(event):
-    input_str = event.pattern_match.group(1)
-    as_document = None
-    if input_str == "image":
-        as_document = False
-    elif input_str == "file":
-        as_document = True
+    input_str = event.pattern_match.group(3)
+    _speed = bool(event.pattern_match.group(1))
+    as_image = _speed or input_str in {"image", "img", "file", "pic", "photo"}
     xx = await event.eor("`Calculating ur Ultroid Server Speed. Please wait!`")
     start = datetime.now()
     s = speedtest.Speedtest()
@@ -48,9 +44,8 @@ async def _(event):
     if event.reply_to_msg_id:
         reply_msg_id = event.reply_to_msg_id
     try:
-        response = s.results.share()
-        speedtest_image = response
-        if as_document is None:
+        speedtest_image = s.results.share()
+        if not as_image:
             await xx.edit(
                 """`Ultroid Server Speed in {} sec`
 
@@ -72,7 +67,6 @@ async def _(event):
                 event.chat_id,
                 speedtest_image,
                 caption="**SpeedTest** completed in {} seconds".format(ms),
-                force_document=as_document,
                 reply_to=reply_msg_id,
                 allow_cache=False,
             )
@@ -80,9 +74,9 @@ async def _(event):
     except Exception as exc:  # dc
         await xx.edit(
             """**SpeedTest** completed in {} seconds
-Download: {}
-Upload: {}
-Ping: {}
+`Download: {}`
+`Upload: {}`
+`Ping: {}`
 
 
 __With the Following ERRORs__

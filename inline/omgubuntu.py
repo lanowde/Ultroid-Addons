@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup as bs
 
 _OMG = {}
 
+
 @in_pattern("omgu", owner=True)
 async def omgubuntu(ult):
     try:

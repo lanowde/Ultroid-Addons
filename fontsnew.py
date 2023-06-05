@@ -468,7 +468,6 @@ async def greektext(ult):
 
 @ultroid_cmd(pattern="sorcify ?(.*)")
 async def sorcerertext(ult):
-
     args = ult.pattern_match.group(1)
     if not args and ult.is_reply:
         get = await ult.get_reply_message()

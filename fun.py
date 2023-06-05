@@ -108,7 +108,8 @@ async def make_logog(ult):
     await msg.delete()
 
 
-Bot = {"gps":"openmap_bot", "wordi":"wordibot"}
+Bot = {"gps": "openmap_bot", "wordi": "wordibot"}
+
 
 @ultroid_cmd(pattern="(gps|wordi) (.*)")
 async def _map(ult):

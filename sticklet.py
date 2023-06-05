@@ -25,13 +25,13 @@ from telethon.tl.types import InputMessagesFilterDocument
 from . import *
 
 
-@ultroid_cmd(pattern="sticklet (.*)")
+@ultroid_cmd(pattern="sticklet( (.*)|$)")
 async def sticklet(event):
     a = await event.eor(get_string("com_1"))
     R = random.randint(0, 256)
     G = random.randint(0, 256)
     B = random.randint(0, 256)
-    sticktext = event.pattern_match.group(1)
+    sticktext = event.pattern_match.group(2)
     if not sticktext:
         return await event.eor("`Give me some Text`")
     sticktext = textwrap.wrap(sticktext, width=10)

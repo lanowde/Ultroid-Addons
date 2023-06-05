@@ -14,20 +14,21 @@
 
 from textblob import TextBlob
 
-from . import *
+from . import get_string, ultroid_cmd
 
 
-@ultroid_cmd(pattern="spcheck ?(.*)")
+@ultroid_cmd(pattern="spcheck( (.*)|$)")
 async def spellchk(event):
     to_check = event.pattern_match.group(1)
     if not to_check and event.is_reply:
         reply = await event.get_reply_message()
         if reply.text:
             to_check = reply.text
-    if not (to_check or event.is_reply):
+    if not to_check:
         return await event.eor("`Give me some text/sentence to check its spelling!.`")
+    msg = await event.eor(get_string("com_1"))
     check = TextBlob(to_check)
     correct = check.correct()
-    await eor(
-        event, f"**Given Phrase:** `{to_check}`\n**Corrected Phrase:** `{correct}`"
+    await msg.edit(
+        f"**Given Phrase:** `{to_check}`\n**Corrected Phrase:** `{correct}`"
     )

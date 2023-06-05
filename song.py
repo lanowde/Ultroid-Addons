@@ -52,6 +52,7 @@ async def original(event):
     await ab.delete()
 
 
+"""
 @ultroid_cmd(pattern="song ?(.*)")
 async def _(event):
     ultroid_bot = event.client
@@ -80,3 +81,4 @@ async def _(event):
         await okla.delete()
     except Exception:
         return await okla.eor("`Song not found.`")
+"""

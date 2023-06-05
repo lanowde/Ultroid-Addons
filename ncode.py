@@ -15,40 +15,42 @@
 import pygments
 from pygments.formatters import ImageFormatter
 from pygments.lexers import Python3Lexer
-from . import ultroid_cmd, check_filename
+
+from . import asyncread, LOGS, ultroid_cmd, check_filename, osremove
 
 
 @ultroid_cmd(pattern="ncode$")
 async def coder_print(event):
+    path = None
+    my = await event.eor("`Processing...`")
     if not event.reply_to_msg_id:
-        return await event.eor("`Reply to a file or message!`", time=5)
+        return await my.edit("`Reply to a file or message!`", time=5)
     msg = await event.get_reply_message()
     if msg.document:
-        a = await event.client.download_media(
-            await event.get_reply_message(), check_filename("ncode.png")
-        )
-        with open(a, "r") as s:
-            c = s.read()
+        path = await event.client.download_media(msg)
+        try:
+            txt = await asyncread(path)
+        except Exception as exc:
+            LOGS.exception(exc)
+            osremove(path)
+            return await my.edit("Invalid File...")
     else:
-        a = None
-        c = msg.text
+        txt = msg.text
+
+    filepath = check_filename("ncode-result.png")
     pygments.highlight(
-        c,
+        txt,
         Python3Lexer(),
         ImageFormatter(line_numbers=True),
-        check_filename("result.png"),
+        filepath,
     )
-    res = await event.client.send_message(
-        event.chat_id,
-        "**Pasting this code on my page...**",
-        reply_to=event.reply_to_msg_id,
-    )
-    await event.client.send_file(
-        event.chat_id, "result.png", force_document=True, reply_to=event.reply_to_msg_id
-    )
-    await res.delete()
-    await event.delete()
-    if a:
-        os.remove(a)
-    os.remove("result.png")
-
+    try:
+        await event.client.send_file(
+            event.chat_id, filepath, force_document=True, reply_to=event.reply_to_msg_id
+        )
+        await my.delete()
+    except Exception as exc:
+        LOGS.exception(exc)
+        await my.edit(exc)
+    finally:
+        osremove(filepath, path)

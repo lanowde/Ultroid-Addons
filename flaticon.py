@@ -21,9 +21,9 @@ from bs4 import BeautifulSoup as bs
 from . import LOGS, ultroid_cmd, download_file, async_searcher, get_string
 
 
-@ultroid_cmd(pattern="icon ?(.*)")
+@ultroid_cmd(pattern="flaticon( (.*)|$)")
 async def www(e):
-    a = e.pattern_match.group(1)
+    a = e.pattern_match.group(2)
     if not a:
         return await e.eor("Give some Text to Get Icon from Flaticon.com")
     tt = await e.eor(get_string("com_1"))
@@ -41,5 +41,5 @@ async def www(e):
         os.remove("sticker.webp")
         await tt.delete()
     except Exception as E:
-        LOGS.info(E)
-        await tt.edit("`No Results Found`")
+        LOGS.exception(E)
+        await tt.edit(f"`No Results Found for {a}`")
