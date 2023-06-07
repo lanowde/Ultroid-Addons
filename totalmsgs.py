@@ -2,8 +2,6 @@
 
 """
 ✘ Commands Available -
-• `{i}totalmsgs`
-    Returns your total msg count in current chat
 
 • `{i}totalmsgs [username]/<reply>`
     Returns total msg count of user in current chat
@@ -11,12 +9,12 @@
 
 from telethon.utils import get_display_name
 
-from . import *
+from . import ultroid_cmd
 
 
-@ultroid_cmd(pattern="totalmsgs ?(.*)")
-async def _(e):
-    match = e.pattern_match.group(1)
+@ultroid_cmd(pattern="totalmsgs( (.*)|$)")
+async def get_total_msgs(e):
+    match = e.pattern_match.group(2)
     if match:
         user = match
     elif e.is_reply:
@@ -26,6 +24,6 @@ async def _(e):
     try:
         a = await e.client.get_messages(e.chat_id, limit=0, from_user=user)
     except Exception as er:
-        return await e.eor(str(er))
+        return await e.eor(f"Got an Error: `{er}`")
     user = await e.client.get_entity(user)
     await e.eor(f"Total msgs of `{get_display_name(user)}` here = {a.total}")

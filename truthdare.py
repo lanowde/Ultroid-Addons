@@ -15,29 +15,29 @@
    `Get Dare Task.`
 """
 
-import requests as r
-from bs4 import BeautifulSoup as bs
+from bs4 import BeautifulSoup
 
-from . import *
+from . import ultroid_cmd, async_searcher
 
-link = "https://fungenerators.com/random/truth-or-dare?option="
+
+API = "https://fungenerators.com/random/truth-or-dare?option="
 
 
 @ultroid_cmd(pattern="truth$")
-async def gtruth(ult):
+async def truth_n_dare(ult):
     m = await ult.eor("`Generating a Truth Statement.. `")
-    nl = link + "truth"
-    ct = r.get(nl).content
-    bsc = bs(ct, "html.parser", from_encoding="utf-8")
-    cm = bsc.find_all("h2")[0].text
-    await m.edit(f"**#TruthTask**\n\n`{cm}`")
+    link = API + "truth"
+    resp = await async_searcher(link, re_content=True)
+    parser = BeautifulSoup(resp, "html.parser")
+    output = parser.find_all("h2")[0].text
+    await m.edit(f"**#TruthTask**\n\n`{output}`")
 
 
 @ultroid_cmd(pattern="dare$")
 async def gtruth(ult):
     m = await ult.eor("`Generating a Dare Task.. `")
-    nl = link + "dare"
-    ct = r.get(nl).content
-    bsc = bs(ct, "html.parser", from_encoding="utf-8")
-    cm = bsc.find_all("h2")[0].text
-    await m.edit(f"**#DareTask**\n\n`{cm}`")
+    link = API + "dare"
+    res = await async_searcher(link, re_content=True)
+    bsc = BeautifulSoup(ct, "html.parser")
+    output = bsc.find_all("h2")[0].text
+    await m.edit(f"**#DareTask**\n\n`{output}`")

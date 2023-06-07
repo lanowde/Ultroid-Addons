@@ -17,9 +17,9 @@ from textblob import TextBlob
 from . import get_string, ultroid_cmd
 
 
-@ultroid_cmd(pattern="spcheck( (.*)|$)")
+@ultroid_cmd(pattern="spcheck( ([\s\S]*)|$)")
 async def spellchk(event):
-    to_check = event.pattern_match.group(1)
+    to_check = event.pattern_match.group(2)
     if not to_check and event.is_reply:
         reply = await event.get_reply_message()
         if reply.text:
@@ -29,6 +29,4 @@ async def spellchk(event):
     msg = await event.eor(get_string("com_1"))
     check = TextBlob(to_check)
     correct = check.correct()
-    await msg.edit(
-        f"**Given Phrase:** `{to_check}`\n**Corrected Phrase:** `{correct}`"
-    )
+    await msg.edit(f"**Given Phrase:** `{to_check}`\n**Corrected Phrase:** `{correct}`")
