@@ -16,21 +16,22 @@
    •  `{i}search -r Heroku : 10`
 """
 
+from . import ultroid_cmd
+
 
 @ultroid_cmd(pattern="search( -r|) ?(.*)")
-async def searcher(e):
+async def msg_searcher(e):
     eris = await e.eor("`Working..`")
     args = e.pattern_match.group(2)
     limit = 5
     if not args or len(args) < 2:
-        await eod(eris, "Invalid argument!, Try again")
-        return
+        return await eris.eor("Invalid argument!, Try again", time=5)
 
     if ":" in args:
         args, limit = args.split(":", 1)
     try:
         limit = int(limit)
-    except BaseException:
+    except ValueError:
         limit = 5
 
     limit = 99 if limit > 99 else limit
@@ -41,7 +42,7 @@ async def searcher(e):
         limit=limit,
         reverse=bool(e.pattern_match.group(1)),
     ):
-        text += f" [»» {msg.id}](t.me/c/{e.chat.id}/{msg.id})\n"
+        text += f" [»» {msg.id}](msg.message_link)\n"
         c += 1
 
     txt = (

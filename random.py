@@ -27,6 +27,7 @@ from bs4 import BeautifulSoup as bs
 
 from . import HNDLR, async_searcher, ultroid_cmd
 
+
 # These Api's are Collected From
 # ---- https://github.com/public-apis/public-apis
 
@@ -47,11 +48,9 @@ API_LIST = {
 SCRAP_LIST = {"celebrity": "https://www.randomcelebritygenerator.com/"}
 
 
-@ultroid_cmd(pattern="random ?(.*)")
+@ultroid_cmd(pattern="random( (.*)|$)")
 async def random_magic(event):
-    if "randomuser" in event.text:
-        return
-    match = event.pattern_match.group(1)
+    match = event.pattern_match.group(2)
     if not (match and match in [*list(API_LIST.keys()), *list(SCRAP_LIST.keys())]):
         return await event.eor(f"`Input Missing/Wrong..`\n`{HNDLR}help random`")
     text, bsC, file = None, None, None
@@ -65,7 +64,7 @@ async def random_magic(event):
     except Exception as er:
         return await event.eor(str(er))
     if ret:
-        bsC = bs(req, "html.parser", from_encoding="utf-8")
+        bsC = bs(req, "html.parser")
     if match == "cat":
         file = req["file"]
     elif match in ["dog", "duck"]:

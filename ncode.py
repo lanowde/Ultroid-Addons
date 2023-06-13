@@ -16,28 +16,28 @@ import pygments
 from pygments.formatters import ImageFormatter
 from pygments.lexers import Python3Lexer
 
-from . import asyncread, LOGS, ultroid_cmd, check_filename, osremove
+from . import asyncread, LOGS, ultroid_cmd, check_filename, mediainfo, osremove
 
 
 @ultroid_cmd(pattern="ncode$")
 async def coder_print(event):
-    path = None
     my = await event.eor("`Processing...`")
-    if not event.reply_to_msg_id:
+    if not event.is_reply:
         return await my.edit("`Reply to a file or message!`", time=5)
-    msg = await event.get_reply_message()
-    if msg.document:
-        path = await event.client.download_media(msg)
+    reply = await event.get_reply_message()
+    if reply.media and mediainfo(reply.media) == "document":
+        path = await event.client.download_media(reply)
         try:
             txt = await asyncread(path)
         except Exception as exc:
             LOGS.exception(exc)
-            osremove(path)
             return await my.edit("Invalid File...")
-    else:
-        txt = msg.text
+        finally:
+            osremove(path)
+    elif reply.text:
+        txt = reply.message
 
-    filepath = check_filename("ncode-result.png")
+    filepath = check_filename("ncode_output.png")
     pygments.highlight(
         txt,
         Python3Lexer(),
@@ -46,11 +46,15 @@ async def coder_print(event):
     )
     try:
         await event.client.send_file(
-            event.chat_id, filepath, force_document=True, reply_to=event.reply_to_msg_id
+            event.chat_id,
+            filepath,
+            force_document=True,
+            caption=f"**{filepath}**",
+            reply_to=reply.id,
         )
         await my.delete()
     except Exception as exc:
         LOGS.exception(exc)
         await my.edit(exc)
     finally:
-        osremove(filepath, path)
+        osremove(filepath)
