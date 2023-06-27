@@ -1,4 +1,3 @@
-#
 # Ultroid - UserBot
 #
 # This file is a part of < https://github.com/TeamUltroid/Ultroid/ >
@@ -7,101 +6,122 @@
 #
 # tts- Ported from Telebot
 
-
 """
 ✘ Commands Available -
 
-• `{i}tts` `LanguageCode <reply to a message>`
-• `{i}tts` `LangaugeCode | text to speak`
+✘ **Convert Text into Voice.**
+• `{i}tts` `LanguageCode | <ur text/reply>`
+    eg: `{i}tts en | Hello there!`
 
-• `{i}stt` `<reply to audio file>`
-  `Convert Speech to Text...`
-  `Note - Sometimes Not 100% Accurate`
+✘ **Convert Speech to Text.**
+• `{i}stt` `<reply to audio/voice file>`
+    eg: `{i}stt en` > as reply to an audio file.
+    __Note - It is not 100% Accurate!__
 """
 
 import os
-import subprocess
-from datetime import datetime
+import time
+from shlex import quote
 
-import speech_recognition as sr
+import speech_recognition
 from gtts import gTTS
 
-from . import *
+from . import (
+    LOGS,
+    bash,
+    check_filename,
+    get_string,
+    mediainfo,
+    run_async,
+    time_formatter,
+    ultroid_cmd,
+)
 
-reco = sr.Recognizer()
+
+@run_async
+def _text_to_speech(text, language, path):
+    tts = gTTS(text, lang=language)
+    tts.save(path)
+
+
+@run_async
+def _speech_to_text(filepath, language):
+    recogniser = speech_recognition.Recognizer()
+    with speech_recognition.AudioFile(filepath) as source:
+        audio = recogniser.record(source)
+    return recogniser.recognize_google(audio, language=language)
 
 
 @ultroid_cmd(
-    pattern="tts ?(.*)",
+    pattern="tts( (.*)|$)",
 )
-async def _(event):
-    input_str = event.pattern_match.group(1)
-    start = datetime.now()
-    if event.reply_to_msg_id:
+async def text2speech(event):
+    input_str = event.pattern_match.group(2)
+    ult = await event.eor(get_string("com_1"))
+    if event.is_reply:
         previous_message = await event.get_reply_message()
         text = previous_message.message
-        lan = input_str
-    elif "|" in input_str:
-        lan, text = input_str.split("|")
-    else:
-        await event.eor("Invalid Syntax. Module stopping.")
-        return
-    text = text.strip()
-    lan = lan.strip()
-    if not os.path.isdir("downloads/"):
-        os.makedirs("downloads/")
-    required_file_name = "downloads/voice.ogg"
-    try:
-        tts = gTTS(text, lang=lan)
-        tts.save(required_file_name)
-        command_to_execute = [
-            "ffmpeg",
-            "-i",
-            required_file_name,
-            "-map",
-            "0:a",
-            "-codec:a",
-            "libopus",
-            "-b:a",
-            "100k",
-            "-vbr",
-            "on",
-            required_file_name + ".opus",
-        ]
-        try:
-            subprocess.check_output(command_to_execute, stderr=subprocess.STDOUT)
-        except (subprocess.CalledProcessError, NameError, FileNotFoundError) as exc:
-            await event.eor(str(exc))
+        lang = input_str or "en"
+    elif input_str:
+        if "|" in input_str:
+            lang, text = input_str.split("|")
         else:
-            os.remove(required_file_name)
-            required_file_name = required_file_name + ".opus"
-        end = datetime.now()
-        ms = (end - start).seconds
-        await event.reply(
-            file=required_file_name,
-        )
+            lang, text = "en", input_str
+    else:
+        return await ult.edit("`Invalid Syntax. Module stopping.`")
+
+    start = time.time()
+    text, lang = text.strip(), lang.strip()
+    required_file_name = check_filename("tts.ogg")
+    await _text_to_speech(text=text, language=lang, path=required_file_name)
+    opus_path = check_filename("tts.opus")
+    _out, _err = await bash(
+        f"ffmpeg -hide_banner -loglevel error -i {required_file_name} -map 0:a -codec:a libopus -b:a 64k -vbr on -application voip {opus_path} -y"
+    )
+    ms = time_formatter((time.time() - start) * 1000)
+    if not os.path.exists(opus_path):
+        LOGS.exception(_err)
+        opus_path = required_file_name
+    else:
         os.remove(required_file_name)
-        await eod(event, "Processed {} ({}) in {} seconds!".format(text[0:97], lan, ms))
-    except Exception as e:
-        await event.eor(str(e))
 
-
-@ultroid_cmd(pattern="stt")
-async def speec_(e):
-    reply = await e.get_reply_message()
-    if not (reply and reply.media):
-        return await eod(e, "`Reply to Audio-File..`")
-    # Not Hard Checking File Types
-    re = await reply.download_media()
-    fn = re + ".wav"
-    await bash(f'ffmpeg -i "{re}" -vn "{fn}"')
-    with sr.AudioFile(fn) as source:
-        audio = reco.record(source)
+    caption = f"Converted to Voice ({lang}) in {ms}."
     try:
-        text = reco.recognize_google(audio, language="en-IN")
+        await event.client.send_file(
+            event.chat_id,
+            file=opus_path,
+            caption=caption,
+            voice_note=True,
+            silent=event.is_reply,
+            reply_to=event.reply_to_msg_id or event.id,
+        )
+        await ult.delete()
+    except Exception as e:
+        await ult.edit(f"**Error:** `{e}`")
+    finally:
+        os.remove(opus_path)
+
+
+@ultroid_cmd(pattern="stt( (.*)|$)")
+async def speech2text(e):
+    reply = await e.get_reply_message()
+    if not (reply and reply.media and "audio" in mediainfo(reply.media)):
+        return await e.eor("`Reply to Audio-File..`", time=6)
+
+    lang = e.pattern_match.group(2) or "en-IN"
+    ult = await e.eor(get_string("com_1"))
+    path = await reply.download_media()
+    out = check_filename(os.path.splitext(path)[0] + ".wav")
+    await bash(
+        f"ffmpeg -hide_banner -loglevel error -i {quote(path)} -vn {quote(out)} -y"
+    )
+    try:
+        text = await _speech_to_text(filepath=out, language=lang)
+        await ult.edit(f"**Extracted Text ({lang}) -** \n\n`{text}`")
     except Exception as er:
-        return await e.eor(str(er))
-    out = "**Extracted Text :**\n `" + text + "`"
-    await e.eor(out)
-    os.remove(fn)
-    os.remove(re)
+        LOGS.exception(er)
+        await ult.edit(f"**Error:** `{er}`")
+    finally:
+        for i in (out, path):
+            if os.path.exists(i):
+                os.remove(i)
