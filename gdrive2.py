@@ -13,7 +13,6 @@ import time
 from mimetypes import guess_type
 from urllib.parse import parse_qs, urlencode
 
-import aiofiles
 from aiohttp import ClientSession
 from aiohttp.client_exceptions import ContentTypeError
 from telethon.tl.types import Message
@@ -327,10 +326,10 @@ class GDrive:
         resp = None
         last_txt = ""
         start = time.time()
-        async with aiofiles.open(path, mode="rb") as f:
+        with open(path, mode="rb") as f:
             while filesize != uploaded:
                 trigger_count += 1
-                chunk_data = await f.read(chunksize)
+                chunk_data = f.read(chunksize)
                 headers = {
                     "Content-Length": str(len(chunk_data)),
                     "Content-Range": f"bytes {uploaded}-{uploaded + len(chunk_data) - 1}/{filesize}",
