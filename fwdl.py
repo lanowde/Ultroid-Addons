@@ -18,7 +18,7 @@ from telethon.errors.rpcerrorlist import (
 )
 
 from pyUltroid.custom._transfer import pyroUL
-from . import asst, check_filename, eod, LOGS, getFlags, random_string, ultroid_cmd
+from . import asst, check_filename, eod, LOGS, random_string, ultroid_cmd, unix_parser
 
 
 def get_chat_and_msg_id(link):
@@ -38,19 +38,20 @@ def _parse(id):
 
 
 @ultroid_cmd(
-    pattern="fwdl ?(.*)",
+    pattern="fwdl(?: |$)(.*)",
     fullsudo=True,
 )
-async def fwd_dl(e):
+async def fwd_dlx(e):
     single = False
-    flags = getFlags(e.text, merge_args=True)
-    args = flags.args[0]
+    _args = e.pattern_match.group(1)
+    flags = unix_parser(_args or "")
+    args = flags.args
     ghomst = await e.eor("...")
     if not args:
         reply = await e.get_reply_message()
         if reply and reply.text:
-            flags = getFlags(reply.text, merge_args=True)
-            args = flags.args[0]
+            flags = unix_parser(reply.text)
+            args = flags.args
         else:
             return await eod(ghomst, "Give a tg link to download", time=10)
 
