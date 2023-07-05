@@ -29,11 +29,10 @@ from telethon.tl.types import InputMessagesFilterMusic as filtermus
 from . import *
 
 
-@ultroid_cmd(pattern=r"lyrics ?(.*)")
+@ultroid_cmd(pattern="lyrics( (.*)|$)")
 async def original(event):
-    if not event.pattern_match.group(1):
+    if not (noob := event.pattern_match.group(2)):
         return await event.eor("give query to search.")
-    noob = event.pattern_match.group(1)
     ab = await event.eor("Getting lyrics..")
     dc = random.randrange(1, 3)
     if dc == 1:
@@ -46,10 +45,9 @@ async def original(event):
     try:
         sh1vm = await extract_lyrics.get_lyrics(noob)
     except LyError:
-        return await eod(event, "No Results Found")
+        return await eod(ab, "`No Results Found..`")
     a7ul = sh1vm["lyrics"]
-    await event.client.send_message(event.chat_id, a7ul, reply_to=event.reply_to_msg_id)
-    await ab.delete()
+    await ab.edit(a7ul)
 
 
 """
