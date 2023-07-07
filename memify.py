@@ -67,7 +67,7 @@ async def ultd(event):
     await event.client.send_file(
         event.chat_id, stick, force_document=False, reply_to=event.reply_to_msg_id
     )
-    osremove(ultt, file, sticke)
+    osremove(ultt, file, stick)
     await xx.delete()
 
 
