@@ -42,7 +42,7 @@ async def ultd(event):
         xx = await event.eor("`Give me something text to write...`")
         return
     ultt = await ureply.download_media()
-    if ultt.endswith((".tgs")):
+    if ultt.endswith(".tgs"):
         xx = await event.eor("`Ooo Animated Sticker 👀...`")
         cmd = ["lottie_convert.py", ultt, "ult.png"]
         file = "ult.png"
@@ -67,18 +67,13 @@ async def ultd(event):
     await event.client.send_file(
         event.chat_id, stick, force_document=False, reply_to=event.reply_to_msg_id
     )
+    osremove(ultt, file, sticke)
     await xx.delete()
-    try:
-        os.remove(ultt)
-        os.remove(file)
-        os.remove(stick)
-    except BaseException:
-        pass
 
 
 async def draw_meme_text(image_path, msg):
     img = Image.open(image_path)
-    os.remove(image_path)
+    osremove(image_path)
     i_width, i_height = img.size
     if "_" in msg:
         text, font = msg.split("_")
@@ -97,7 +92,8 @@ async def draw_meme_text(image_path, msg):
     current_h, pad = 10, 5
     if upper_text:
         for u_text in textwrap.wrap(upper_text, width=15):
-            u_width, u_height = draw.textsize(u_text, font=m_font)
+            dim = draw.textbbox((0, 0), u_text, font=m_font)
+            u_width, u_height = dim[2] - dim[0], dim[3] - dim[1]
             draw.text(
                 xy=(((i_width - u_width) / 2) - 1, int((current_h / 640) * i_width)),
                 text=u_text,
@@ -131,7 +127,8 @@ async def draw_meme_text(image_path, msg):
             current_h += u_height + pad
     if lower_text:
         for l_text in textwrap.wrap(lower_text, width=15):
-            u_width, u_height = draw.textsize(l_text, font=m_font)
+            dim = draw.textbbox((0, 0), l_text, font=m_font)
+            u_width, u_height = dim[2] - dim[0], dim[3] - dim[1]
             draw.text(
                 xy=(
                     ((i_width - u_width) / 2) - 1,
@@ -219,13 +216,8 @@ async def mms(event):
     await event.client.send_file(
         event.chat_id, pic, force_document=False, reply_to=event.reply_to_msg_id
     )
+    osremove(ultt, file, pic)
     await xx.delete()
-    try:
-        os.remove(ultt)
-        os.remove(file)
-    except BaseException:
-        pass
-    os.remove(pic)
 
 
 async def draw_meme(image_path, msg):
@@ -249,7 +241,8 @@ async def draw_meme(image_path, msg):
     current_h, pad = 10, 5
     if upper_text:
         for u_text in textwrap.wrap(upper_text, width=15):
-            u_width, u_height = draw.textsize(u_text, font=m_font)
+            dim = draw.textbbox((0, 0), u_text, font=m_font)
+            u_width, u_height = dim[2] - dim[0], dim[3] - dim[1]
             draw.text(
                 xy=(((i_width - u_width) / 2) - 1, int((current_h / 640) * i_width)),
                 text=u_text,
@@ -283,7 +276,8 @@ async def draw_meme(image_path, msg):
             current_h += u_height + pad
     if lower_text:
         for l_text in textwrap.wrap(lower_text, width=15):
-            u_width, u_height = draw.textsize(l_text, font=m_font)
+            dim = draw.textbbox((0, 0), l_text, font=m_font)
+            u_width, u_height = dim[2] - dim[0], dim[3] - dim[1]
             draw.text(
                 xy=(
                     ((i_width - u_width) / 2) - 1,

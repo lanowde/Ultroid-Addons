@@ -44,11 +44,14 @@ async def sticklet(event):
     FONT_FILE = random.choice(font_file_)
     font = ImageFont.truetype(FONT_FILE, size=fontsize)
     for i in range(10):
-        if not draw.multiline_textsize(sticktext, font=font) > (512, 512):
+        dim = draw.multiline_textbbox((0, 0), sticktext, font=font)
+        u_width, u_height = dim[2] - dim[0], dim[3] - dim[1]
+        if not (u_width, u_height) > (512, 512):
             break
         fontsize = 100
         font = ImageFont.truetype(FONT_FILE, size=fontsize)
-    width, height = draw.multiline_textsize(sticktext, font=font)
+    dim = draw.multiline_textbbox((0, 0), sticktext, font=font)
+    width, height = dim[2] - dim[0], dim[3] - dim[1]
     draw.multiline_text(
         ((512 - width) / 2, (512 - height) / 2), sticktext, font=font, fill=(R, G, B)
     )
@@ -59,7 +62,7 @@ async def sticklet(event):
     await a.delete()
     await event.client.send_message(
         event.chat_id,
-        "{}".format(sticktext),
+        sticktext,
         file=image_stream,
         reply_to=event.message.reply_to_msg_id,
     )
