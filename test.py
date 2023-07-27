@@ -10,41 +10,54 @@
 ✘ Commands Available -
 
 • `{i}test`
-    Test Your Server Speed.
+    Test your Server Speed. (ookla speedtest package)
+
+•  `{i}temst`
+   Test your Server Speed. (speedtest-cli)
 """
 
-from datetime import datetime
+from time import time
+from json import loads
 
-import speedtest
-
-from . import ultroid_cmd, humanbytes
+from . import bash, humanbytes, run_async, ultroid_cmd
 
 
-@ultroid_cmd(pattern="(speed)?test( (.*)|$)")
-async def _(event):
-    input_str = event.pattern_match.group(3)
-    _speed = bool(event.pattern_match.group(1))
-    as_image = _speed or input_str in {"image", "img", "file", "pic", "photo"}
-    xx = await event.eor("`Calculating ur Ultroid Server Speed. Please wait!`")
-    start = datetime.now()
+@run_async
+def _speedtest(speedtest):
     s = speedtest.Speedtest()
     s.get_best_server()
     s.download()
     s.upload()
-    end = datetime.now()
-    ms = (end - start).seconds
-    response = s.results.dict()
+    return s.results.dict(), s.results.share()
+
+
+@ultroid_cmd(pattern="(speed)?test( (.*)|$)")
+async def speedtest_ookla(event):
+    try:
+        import speedtest
+    except ImportError:
+        return await event.eor("Install 'speedtest-cli' to use this plugin!")
+
+    input_str = event.pattern_match.group(3)
+    has_speed = bool(event.pattern_match.group(1))
+    as_image = has_speed or input_str in ("image", "img", "pic", "photo")
+    xx = await event.eor("`Calculating ur Ultroid Server Speed. Please wait!`")
+
+    try:
+        start = time()
+        response, speedtest_image = await _speedtest(speedtest)
+    except Exception as exc:
+        return await xx.edit(f"**Error while performing Speedtest:** \n\n`{exc}`")
+
+    ms = f"{time() - start:.2f}"
     download_speed = response.get("download")
     upload_speed = response.get("upload")
     ping_time = response.get("ping")
     client_infos = response.get("client")
     i_s_p = client_infos.get("isp")
     i_s_p_rating = client_infos.get("isprating")
-    reply_msg_id = event.message.id
-    if event.reply_to_msg_id:
-        reply_msg_id = event.reply_to_msg_id
+
     try:
-        speedtest_image = s.results.share()
         if not as_image:
             await xx.edit(
                 """`Ultroid Server Speed in {} sec`
@@ -66,11 +79,11 @@ async def _(event):
             await event.client.send_file(
                 event.chat_id,
                 speedtest_image,
-                caption="**SpeedTest** completed in {} seconds".format(ms),
-                reply_to=reply_msg_id,
-                allow_cache=False,
+                caption="**SpeedTest** completed in {} Seconds.".format(ms),
+                silent=not event.reply_to,
+                reply_to=event.reply_to_msg_id if event.reply_to else event.id,
             )
-            await event.delete()
+            await xx.delete()
     except Exception as exc:  # dc
         await xx.edit(
             """**SpeedTest** completed in {} seconds
@@ -88,3 +101,24 @@ __With the Following ERRORs__
                 str(exc),
             )
         )
+
+
+@ultroid_cmd(pattern="temst$")
+async def speemdtest(event):
+    xx = await event.eor("`Calculating Server Speed...`")
+    start = time()
+    out, err = await bash("speedtest -f json-pretty")
+    try:
+        url = loads(out)["result"]["url"] + ".png"
+    except Exception as exc:
+        return await xx.edit(f"**Error:** \n`{exc}`")
+
+    time_taken = f"{time() - start:.2f}"
+    await event.client.send_file(
+        event.chat_id,
+        url,
+        caption=f"<b>SpeedTest</b> completed in {time_taken} Seconds.",
+        reply_to=event.reply_to_msg_id or event.id,
+        parse_mode="html",
+    )
+    await xx.delete()
