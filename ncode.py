@@ -9,7 +9,7 @@
 ✘ Commands Available -
 
 • `{i}ncode <file>`
-   Use - Paste the contents of file and send as pic.
+   Use: Paste the contents of file and send as pic.
 """
 
 import pygments
@@ -20,7 +20,7 @@ from . import asyncread, LOGS, ultroid_cmd, check_filename, mediainfo, osremove
 
 
 @ultroid_cmd(pattern="ncode$")
-async def coder_print(event):
+async def code_print(event):
     my = await event.eor("`Processing...`")
     if not event.is_reply:
         return await my.edit("`Reply to a file or message!`", time=5)
@@ -31,7 +31,7 @@ async def coder_print(event):
             txt = await asyncread(path)
         except Exception as exc:
             LOGS.exception(exc)
-            return await my.edit("Invalid File...")
+            return await my.edit("`Invalid File...`")
         finally:
             osremove(path)
     elif reply.text:
