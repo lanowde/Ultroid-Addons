@@ -23,7 +23,7 @@ from . import bash, humanbytes, run_async, ultroid_cmd
 
 
 @run_async
-def _speedtest(speedtest):
+def __speedtest(speedtest):
     s = speedtest.Speedtest()
     s.get_best_server()
     s.download()
@@ -45,11 +45,11 @@ async def speedtest_ookla(event):
 
     try:
         start = time()
-        response, speedtest_image = await _speedtest(speedtest)
+        response, speedtest_image = await __speedtest(speedtest)
+        ms = f"{time() - start:.2f}"
     except Exception as exc:
         return await xx.edit(f"**Error while performing Speedtest:** \n\n`{exc}`")
 
-    ms = f"{time() - start:.2f}"
     download_speed = response.get("download")
     upload_speed = response.get("upload")
     ping_time = response.get("ping")
@@ -76,10 +76,12 @@ async def speedtest_ookla(event):
                 )
             )
         else:
+            caption = f"<b><a href={speedtest_image}>SpeedTest</a> completed in {ms} second.</b>"
             await event.client.send_file(
                 event.chat_id,
                 speedtest_image,
-                caption="**SpeedTest** completed in {} Seconds.".format(ms),
+                caption=caption,
+                parse_mode="html",
                 silent=not event.reply_to,
                 reply_to=event.reply_to_msg_id if event.reply_to else event.id,
             )
@@ -117,7 +119,7 @@ async def speemdtest(event):
     await event.client.send_file(
         event.chat_id,
         url,
-        caption=f"<b>SpeedTest</b> completed in {time_taken} Seconds.",
+        caption=f"<b><a href={url}>SpeedTest</a> completed in {time_taken} second.</b>",
         reply_to=event.reply_to_msg_id or event.id,
         parse_mode="html",
     )
