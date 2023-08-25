@@ -7,10 +7,10 @@
     Get Audio files as Voice!
 """
 
-
 from pathlib import Path
+from shlex import quote
 
-from . import LOGS, bash, check_filename, mediainfo, osremove, shquote, ultroid_cmd
+from . import LOGS, bash, check_filename, mediainfo, osremove, ultroid_cmd
 
 
 @ultroid_cmd(pattern="voice$")
@@ -28,7 +28,7 @@ async def tg_voice(e):
         )
         dl_path = dl[0].name
         opus_path = check_filename(Path(dl_path).with_suffix(".opus"))
-        cmd = f"ffmpeg -hide_banner -loglevel error -i {shquote(dl_path)} -c:a libopus -b:a 100k -vbr on -compression_level 9 -application audio {shquote(opus_path)} -y"
+        cmd = f"ffmpeg -hide_banner -loglevel error -i {quote(dl_path)} -c:a libopus -b:a 100k -vbr on -compression_level 9 -application audio {quote(opus_path)} -y"
         await bash(cmd)
         tgfile, _ = await e.client.fast_uploader(
             opus_path,
