@@ -7,47 +7,57 @@
 # PLease read the GNU Affero General Public License in
 # <https://www.github.com/TeamUltroid/Ultroid/blob/main/LICENSE/>.
 
-
 """
 ✘ Commands Available -
 • `{i}lyrics <search query>`
-    get lyrics of song.
+    Get lyrics of song.
 
 • `{i}songs <search query>`
     alternative song command.
 """
 
-
 import random
+from io import BytesIO
 
-from lyrics_extractor import SongLyrics as sl
-from lyrics_extractor.lyrics import LyricScraperException as LyError
+from lyrics_extractor import SongLyrics
+from lyrics_extractor.lyrics import LyricScraperException
 from telethon.errors.rpcerrorlist import UserAlreadyParticipantError
 from telethon.tl.functions.messages import ImportChatInviteRequest
 from telethon.tl.types import InputMessagesFilterMusic as filtermus
 
-from . import *
+from . import LOGS, ultroid_cmd
 
 
 @ultroid_cmd(pattern="lyrics( (.*)|$)")
-async def original(event):
+async def get_lyrics(event):
     if not (noob := event.pattern_match.group(2)):
-        return await event.eor("give query to search.")
-    ab = await event.eor("Getting lyrics..")
-    dc = random.randrange(1, 3)
-    if dc == 1:
-        danish = "AIzaSyAyDBsY3WRtB5YPC6aB_w8JAy6ZdXNc6FU"
-    elif dc == 2:
-        danish = "AIzaSyBF0zxLlYlPMp9xwMQqVKCQRq8DgdrLXsg"
-    else:
-        danish = "AIzaSyDdOKnwnPwVIQ_lbH5sYE4FoXjAKIQV0DQ"
-    extract_lyrics = sl(danish, "15b9fb6193efd5d90")
+        return await event.eor("`Give query to search lyrics for..`")
+
+    ab = await event.eor("`Getting lyrics..`")
+    api = random.choice(
+        (
+            "AIzaSyBF0zxLlYlPMp9xwMQqVKCQRq8DgdrLXsg",
+            "AIzaSyDdOKnwnPwVIQ_lbH5sYE4FoXjAKIQV0DQ",
+        )
+    )
+    extract_lyrics = SongLyrics(api, "15b9fb6193efd5d90")
     try:
         sh1vm = await extract_lyrics.get_lyrics(noob)
-    except LyError:
-        return await eod(ab, "`No Results Found..`")
-    a7ul = sh1vm["lyrics"]
-    await ab.edit(a7ul)
+        assert type(sh1vm) == dict and bool(sh1vm.get("lyrics"))
+    except (LyricScraperException, Exception):
+        await ab.edit(f"`No Lyrics Found for {noob}..`")
+        return LOGS.exception(f"Error in getting lyrics for {noob}!")
+
+    title = sh1vm.get("title", noob)
+    a7ul = f"**{title}** \n\n>__{sh1vm['lyrics']}__"
+    if len(a7ul) > 4000:
+        a7ul = f"> {title}\n\n\n> {sh1vm['lyrics']}"
+        with BytesIO(a7ul.encode()) as file:
+            file.name = f"{title} - lyrics.txt"
+            await ab.respond(f"`{title}`", file=file)
+            await ab.delete()
+    else:
+        await ab.edit(a7ul)
 
 
 """
