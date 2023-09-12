@@ -27,13 +27,14 @@ from . import *
 
 @ultroid_cmd(pattern="sticklet( (.*)|$)")
 async def sticklet(event):
+    sticktext = event.pattern_match.group(2)
+    if not sticktext:
+        return await event.eor("`Give me some Text`")
+
     a = await event.eor(get_string("com_1"))
     R = random.randint(0, 256)
     G = random.randint(0, 256)
     B = random.randint(0, 256)
-    sticktext = event.pattern_match.group(2)
-    if not sticktext:
-        return await event.eor("`Give me some Text`")
     sticktext = textwrap.wrap(sticktext, width=10)
     # converts back the list to a string
     sticktext = "\n".join(sticktext)
@@ -59,10 +60,10 @@ async def sticklet(event):
     image_stream.name = check_filename("ult.webp")
     image.save(image_stream, "WebP")
     image_stream.seek(0)
-    await a.delete()
     await event.client.send_message(
         event.chat_id,
         sticktext,
         file=image_stream,
-        reply_to=event.message.reply_to_msg_id,
+        reply_to=event.reply_to_msg_id,
     )
+    await a.delete()
