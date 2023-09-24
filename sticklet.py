@@ -12,6 +12,7 @@
    `create random sticker with text.`
 """
 
+import asyncio
 import io
 import os
 import random
@@ -60,10 +61,13 @@ async def sticklet(event):
     image_stream.name = check_filename("ult.webp")
     image.save(image_stream, "WebP")
     image_stream.seek(0)
-    await event.client.send_message(
-        event.chat_id,
-        sticktext,
-        file=image_stream,
-        reply_to=event.reply_to_msg_id,
+    await asyncio.gather(
+        event.client.send_message(
+            event.chat_id,
+            sticktext,
+            file=image_stream,
+            reply_to=event.reply_to_msg_id,
+        ),
+        a.delete(),
+        return_exceptions=True,
     )
-    await a.delete()

@@ -38,13 +38,13 @@ async def code_print(event):
         txt = reply.message
 
     filepath = check_filename("ncode_output.png")
-    pygments.highlight(
-        txt,
-        Python3Lexer(),
-        ImageFormatter(line_numbers=True),
-        filepath,
-    )
     try:
+        pygments.highlight(
+            txt,
+            Python3Lexer(),
+            ImageFormatter(line_numbers=True),
+            filepath,
+        )
         await event.client.send_file(
             event.chat_id,
             filepath,
@@ -55,6 +55,6 @@ async def code_print(event):
         await my.delete()
     except Exception as exc:
         LOGS.exception(exc)
-        await my.edit(exc)
+        await my.edit(f"**Error:**  `{exc}`")
     finally:
         osremove(filepath)
