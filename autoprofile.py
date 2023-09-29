@@ -1,82 +1,65 @@
-#
 # Ultroid - UserBot
 #
 # This file is a part of < https://github.com/TeamUltroid/Ultroid/ >
 # PLease read the GNU Affero General Public License in
 # <https://www.github.com/TeamUltroid/Ultroid/blob/main/LICENSE/>.
 
-# Ported Plugin
+# Edited Plugin (for personal use)
 
 """
 ✘ Commands Available -
 
-• `{i}autoname`
-   `Starts AUTONAME`.
-
-• `{i}stopname`
-   `Stops AUTONAME.`
-
 • `{i}autobio`
-   `Starts AUTOBIO.`
-
-• `{i}stopbio`
-   `Stops AUTOBIO.`
+   `Start or Stop AUTOBIO.`
 """
 
-import random
+from time import strftime
 
 from telethon.tl.functions.account import UpdateProfileRequest
 
-from . import *
+from . import async_searcher, LOGS, udB, ultroid_bot, scheduler
 
 
-@ultroid_cmd(pattern="(auto|stop)name$")
-async def autoname_(event):
-    match = event.pattern_match.group(1)
-    if match == "stop":
-        udB.del_key("AUTONAME")
-        await event.eor("`AUTONAME has been Stopped !`")
-        return
-    udB.set_key("AUTONAME", "True")
-    await eod(event, "`Started AUTONAME`")
-    while True:
-        getn = udB.get_key("AUTONAME")
-        if not getn:
-            return
-        DM = time.strftime("%d-%m-%y")
-        HM = time.strftime("%H:%M")
-        name = f"🕒{HM} ⚡{OWNER_NAME}⚡ {DM} 🗓️"
-        await event.client(UpdateProfileRequest(first_name=name))
-        await asyncio.sleep(1111)
-
-
-@ultroid_cmd(pattern="(auto|stop)bio$")
-async def autoname_(event):
-    match = event.pattern_match.group(1)
-    if match == "stop":
-        udB.del_key("AUTOBIO")
-        await event.eor("`AUTOBIO has been Stopped !`")
-        return
-    udB.set_key("AUTOBIO", "True")
-    await eod(event, "`Started AUTOBIO`")
-    BIOS = [
-        "Busy Today !",
-        "ULTROID USER",
-        "Enjoying Life!",
-        "Unique as Always!" "Sprinkling a bit of magic",
-        "Intelligent !",
-    ]
-    while True:
-        getn = udB.get_key("AUTOBIO")
-        if not getn:
-            return
-        BIOMSG = random.choice(BIOS)
-        DM = time.strftime("%d-%m-%y")
-        HM = time.strftime("%H:%M")
-        name = f"📅{DM} | {BIOMSG} | ⌚️{HM}"
-        await event.client(
-            UpdateProfileRequest(
-                about=name,
-            )
+async def bio_updater():
+    try:
+        response = await async_searcher(
+            "https://api.quotable.io/random?maxLength=62",
+            re_json=True,
         )
-        await asyncio.sleep(1111)
+        time = strftime("%H:%M")
+        bio = f"{time} | {response.get('content')}"
+        await ultroid_bot(UpdateProfileRequest(about=bio))
+    except Exception:
+        LOGS.warning("Error in AutoBio Updater", exc_info=True)
+
+
+if udB.get_key("AUTOBIO") and scheduler:
+    scheduler.add_job(
+        bio_updater,
+        trigger="interval",
+        minutes=20,
+        id="autobio",
+        jitter=60,
+    )
+
+
+@ultroid_cmd(pattern="autobio$")
+async def auto_bio(event):
+    if udB.get_key("AUTOBIO"):
+        udB.del_key("AUTOBIO")
+        if scheduler:
+            scheduler.remove_job("autobio")
+        return await event.eor("`AUTOBIO has been Stopped !!`", time=10)
+
+    msg = await event.eor("`Starting AUTOBIO...`")
+    if scheduler:
+        udB.set_key("AUTOBIO", True)
+        scheduler.add_job(
+            bio_updater,
+            trigger="interval",
+            minutes=20,
+            id="autobio",
+            jitter=60,
+        )
+    else:
+        await msg.edit("`APScheduler is missing..`")
