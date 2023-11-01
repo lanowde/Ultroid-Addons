@@ -25,7 +25,8 @@ async def gh_feeds(ult):
         return await ult.answer(
             [], switch_pm="End your query with . to search...", switch_pm_param="start"
         )
-    username = username[:-1]
+
+    username = username.rstrip(".")
     data = await async_searcher(
         f"https://api.github.com/users/{username}/events", re_json=True
     )
@@ -37,20 +38,25 @@ async def gh_feeds(ult):
                     title=data["message"], text=msg, link_preview=False
                 )
             ],
-            cache_time=300,
+            cache_time=20,
             switch_pm="Error!!!",
             switch_pm_param="start",
         )
+
     res = []
     res_ids = []
-    for cont in data[:50]:
+    for cont in data:
+        if len(res) >= 50:
+            break
         text = f"<b><a href='https://github.com/{username}'>@{username}</a></b>"
         title = f"@{username}"
         extra = None
         if cont["type"] == "PushEvent":
+            if not (dt := cont["payload"]["commits"]):
+                continue
+            dt = dt[-1]
             text += " pushed in"
             title += " pushed in"
-            dt = cont["payload"]["commits"][-1]
             url = "https://github.com/" + dt["url"].split("/repos/")[-1]
             extra = f"\n-> <b>message:</b> <code>{dt['message']}</code>"
         elif cont["type"] == "IssueCommentEvent":
@@ -98,8 +104,9 @@ async def gh_feeds(ult):
         if article.id not in res_ids:
             res_ids.append(article.id)
             res.append(article)
+
     msg = f"Showing {len(res)} feeds!" if res else "Nothing Found"
-    await ult.answer(res, cache_time=5000, switch_pm=msg, switch_pm_param="start")
+    await ult.answer(res, cache_time=60, switch_pm=msg, switch_pm_param="start")
 
 
 InlinePlugin.update({"GɪᴛHᴜʙ ғᴇᴇᴅs": "gh"})
