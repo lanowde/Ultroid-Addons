@@ -2,3 +2,4 @@
 __pycache__/
 .__ignore__/
 .*.py
+.ruff_cache/

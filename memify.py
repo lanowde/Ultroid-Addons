@@ -18,60 +18,49 @@
 • `{i}mms <upper text> ; <lower text> <reply to media>`
     To create memes as pic,
     for trying different fonts use (.mms <text>_1)(u can use 1 to 10).
-
 """
 
-import asyncio
-import os
 import textwrap
+from shlex import quote
 
 import cv2
 from PIL import Image, ImageDraw, ImageFont
 
-from . import *
+from . import bash, ultroid_cmd, run_async, check_filename, osremove
 
 
-@ultroid_cmd(pattern="mmf ?(.*)")
-async def ultd(event):
+@ultroid_cmd(pattern="mmf( (.*)|$)")
+async def _mmf(event):
     ureply = await event.get_reply_message()
-    msg = event.pattern_match.group(1)
+    msg = event.pattern_match.group(2)
     if not (ureply and (ureply.media)):
-        xx = await event.eor("`Reply to any media`")
-        return
+        return await event.eor("`Reply to any media`")
     if not msg:
-        xx = await event.eor("`Give me something text to write...`")
-        return
+        return await event.eor("`Give me something text to write...`")
+
+    xx = await event.eor("`Processing`")
     ultt = await ureply.download_media()
+    file = check_filename("ult.png")
     if ultt.endswith(".tgs"):
-        xx = await event.eor("`Ooo Animated Sticker 👀...`")
-        cmd = ["lottie_convert.py", ultt, "ult.png"]
-        file = "ult.png"
-        process = await asyncio.create_subprocess_exec(
-            *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-        )
-        stdout, stderr = await process.communicate()
-        stderr.decode().strip()
-        stdout.decode().strip()
+        await xx.edit("`Ooo Animated Sticker 👀...`")
+        await bash(f"lottie_convert.py {quote(ultt)} {quote(file)}")
     elif ultt.endswith((".webp", ".png")):
-        xx = await event.eor("`Processing`")
         im = Image.open(ultt)
-        im.save("ult.png", format="PNG", optimize=True)
-        file = "ult.png"
+        im.save(file, format="PNG", optimize=True)
     else:
-        xx = await event.eor("`Processing`")
         img = cv2.VideoCapture(ultt)
         heh, lol = img.read()
-        cv2.imwrite("ult.png", lol)
-        file = "ult.png"
+        cv2.imwrite(file, lol)
     stick = await draw_meme_text(file, msg)
     await event.client.send_file(
         event.chat_id, stick, force_document=False, reply_to=event.reply_to_msg_id
     )
-    osremove(ultt, file, stick)
+    osremove(ultt, stick)
     await xx.delete()
 
 
-async def draw_meme_text(image_path, msg):
+@run_async
+def draw_meme_text(image_path, msg):
     img = Image.open(image_path)
     osremove(image_path)
     i_width, i_height = img.size
@@ -175,54 +164,45 @@ async def draw_meme_text(image_path, msg):
                 fill=(255, 255, 255),
             )
             current_h += u_height + pad
-    imag = "ultt.webp"
+    imag = check_filename("ult.webp")
     img.save(imag, "WebP")
     return imag
 
 
-@ultroid_cmd(pattern="mms ?(.*)")
-async def mms(event):
+@ultroid_cmd(pattern="mms( (.*)|$)")
+async def _mms(event):
     ureply = await event.get_reply_message()
-    msg = event.pattern_match.group(1)
+    msg = event.pattern_match.group(2)
     if not (ureply and (ureply.media)):
-        xx = await event.eor("`Reply to any media`")
-        return
+        return await event.eor("`Reply to any media`")
     if not msg:
-        xx = await event.eor("`Give me something text to write 😑`")
-        return
+        return await event.eor("`Give me something text to write 😑`")
+
+    xx = await event.eor("`Processing...`")
     ultt = await ureply.download_media()
+    file = check_filename("ult.png")
     if ultt.endswith((".tgs")):
-        xx = await event.eor("`Ooo Animated Sticker 👀...`")
-        cmd = ["lottie_convert.py", ultt, "ult.png"]
-        file = "ult.png"
-        process = await asyncio.create_subprocess_exec(
-            *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-        )
-        stdout, stderr = await process.communicate()
-        stderr.decode().strip()
-        stdout.decode().strip()
+        await xx.edit("`Ooo Animated Sticker 👀...`")
+        await bash(f"lottie_convert.py {quote(ultt)} {quote(file)}")
     elif ultt.endswith((".webp", ".png")):
-        xx = await event.eor("`Processing`")
         im = Image.open(ultt)
-        im.save("ult.png", format="PNG", optimize=True)
-        file = "ult.png"
+        im.save(file, format="PNG", optimize=True)
     else:
-        xx = await event.eor("`Processing`")
         img = cv2.VideoCapture(ultt)
         heh, lol = img.read()
-        cv2.imwrite("ult.png", lol)
-        file = "ult.png"
+        cv2.imwrite(file, lol)
     pic = await draw_meme(file, msg)
     await event.client.send_file(
         event.chat_id, pic, force_document=False, reply_to=event.reply_to_msg_id
     )
-    osremove(ultt, file, pic)
+    osremove(ultt, pic)
     await xx.delete()
 
 
-async def draw_meme(image_path, msg):
+@run_async
+def draw_meme(image_path, msg):
     img = Image.open(image_path)
-    os.remove(image_path)
+    osremove(image_path)
     i_width, i_height = img.size
     if "_" in msg:
         text, font = msg.split("_")
@@ -324,6 +304,6 @@ async def draw_meme(image_path, msg):
                 fill=(255, 255, 255),
             )
             current_h += u_height + pad
-    pics = "ultt.png"
-    img.save(pics, "png")
+    pics = check_filename("ultt.png")
+    img.save(pics, "PNG")
     return pics
