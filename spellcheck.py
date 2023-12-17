@@ -29,4 +29,6 @@ async def spellchk(event):
     msg = await event.eor(get_string("com_1"))
     check = TextBlob(to_check)
     correct = check.correct()
-    await msg.edit(f"**Given Phrase:** `{to_check}`\n**Corrected Phrase:** `{correct}`")
+    await msg.edit(
+        f"**Given Phrase:** `{to_check}`\n\n**Corrected Phrase:** `{correct}`"
+    )

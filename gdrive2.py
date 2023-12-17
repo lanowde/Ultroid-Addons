@@ -6,7 +6,6 @@
 # <https://github.com/TeamUltroid/pyUltroid/blob/main/LICENSE>.
 
 import asyncio
-import base64
 import json
 import os
 import time
@@ -17,16 +16,15 @@ from aiohttp import ClientSession
 from aiohttp.client_exceptions import ContentTypeError
 from telethon.tl.types import Message
 
-try:
-    from Crypto.Hash import SHA256
-    from Crypto.PublicKey import RSA
-    from Crypto.Signature import pkcs1_15
-except ImportError:
-    pass
-
-from pyUltroid.custom._transfer import pyroDL
-
-from . import LOGS, get_string, humanbytes, time_formatter, udB, ultroid_cmd
+from . import (
+    LOGS,
+    get_string,
+    humanbytes,
+    tg_downloader,
+    time_formatter,
+    udB,
+    ultroid_cmd,
+)
 
 
 class GDrive:
@@ -37,7 +35,6 @@ class GDrive:
         self.folder_id = udB.get_key("GDRIVE_FOLDER_ID") or "root"
         self.scope = "https://www.googleapis.com/auth/drive"
         self.creds = udB.get_key("GDRIVE_AUTH_TOKEN") or {}
-        self.service_account = udB.get_key("GDRIVE_SERVICE_KEY") or None
 
     def get_oauth2_url(self):
         return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(
@@ -51,53 +48,6 @@ class GDrive:
         )
 
     async def get_access_token(self, code=None) -> dict:
-        if self.service_account:
-            header = {"alg": "RS256", "typ": "JWT"}
-            payload = {
-                "iss": self.service_account["client_email"],
-                "scope": self.scope,
-                "aud": "https://oauth2.googleapis.com/token",
-                "exp": int(time.time()) + 3600,
-                "iat": int(time.time()),
-            }
-            total_params = (
-                str(
-                    base64.urlsafe_b64encode(json.dumps(header).encode("ascii"))
-                    .decode("utf-8")
-                    .replace("=", "")
-                )
-                + "."
-                + str(
-                    base64.urlsafe_b64encode(json.dumps(payload).encode("ascii"))
-                    .decode("utf-8")
-                    .replace("=", "")
-                )
-            )
-            private_key = RSA.import_key(
-                bytes(self.service_account["private_key"], "utf-8")
-            )
-            signature = pkcs1_15.new(private_key).sign(
-                SHA256.new(total_params.encode("utf-8"))
-            )
-            token = (
-                total_params
-                + "."
-                + str(
-                    base64.urlsafe_b64encode(signature).decode("utf-8").replace("=", "")
-                )
-            )
-            async with ClientSession() as client:
-                resp = await client.post(
-                    "https://oauth2.googleapis.com/token",
-                    data={
-                        "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-                        "assertion": token,
-                    },
-                )
-                self.creds = await resp.json()
-            self.creds["expires_in"] = time.time() + 3590
-            udB.set_key("GDRIVE_AUTH_TOKEN", self.creds)
-            return self.creds
         if code.startswith("http://localhost"):
             # get all url arguments
             code = parse_qs(code.split("?")[1]).get("code")[0]
@@ -120,53 +70,6 @@ class GDrive:
         return self.creds
 
     async def refresh_access_token(self) -> None:
-        if self.service_account:
-            header = {"alg": "RS256", "typ": "JWT"}
-            payload = {
-                "iss": self.service_account["client_email"],
-                "scope": self.scope,
-                "aud": "https://oauth2.googleapis.com/token",
-                "exp": int(time.time()) + 3600,
-                "iat": int(time.time()),
-            }
-            total_params = (
-                str(
-                    base64.urlsafe_b64encode(json.dumps(header).encode("ascii"))
-                    .decode("utf-8")
-                    .replace("=", "")
-                )
-                + "."
-                + str(
-                    base64.urlsafe_b64encode(json.dumps(payload).encode("ascii"))
-                    .decode("utf-8")
-                    .replace("=", "")
-                )
-            )
-            private_key = RSA.import_key(
-                bytes(self.service_account["private_key"], "utf-8")
-            )
-            signature = pkcs1_15.new(private_key).sign(
-                SHA256.new(total_params.encode("utf-8"))
-            )
-            token = (
-                total_params
-                + "."
-                + str(
-                    base64.urlsafe_b64encode(signature).decode("utf-8").replace("=", "")
-                )
-            )
-            async with ClientSession() as client:
-                resp = await client.post(
-                    "https://oauth2.googleapis.com/token",
-                    data={
-                        "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-                        "assertion": token,
-                    },
-                )
-                self.creds = await resp.json()
-            self.creds["expires_in"] = time.time() + 3590
-            udB.set_key("GDRIVE_AUTH_TOKEN", self.creds)
-            return
         async with ClientSession() as client:
             resp = await client.post(
                 "https://oauth2.googleapis.com/token",
@@ -283,15 +186,13 @@ class GDrive:
                 return await self.copy_file(fileId, filename, folder_id, move)
             return r
 
-    async def upload_file(
-        self, event, path: str, filename: str = None, folder_id: str = None
-    ):
+    async def upload_file(self, event, path: str, folder_id: str = None):
         if time.time() > self.creds.get("expires_in"):
             await self.refresh_access_token()
-        filename = filename if filename else path.split("/")[-1]
         mime_type = guess_type(path)[0] or "application/octet-stream"
         # upload with progress bar
         filesize = os.path.getsize(path)
+        filename = os.path.basename(path)
         # await self.get_size_status()
         chunksize = 50 * 1024 * 1024  # default = 104857600  # 100MB
         # 1. Retrieve session for resumable upload.
@@ -314,10 +215,10 @@ class GDrive:
             )
             if r.status == 401:
                 await self.refresh_access_token()
-                return await self.upload_file(event, path, filename, folder_id)
+                return await self.upload_file(event, path, folder_id)
             elif r.status == 403:
                 # upload to root and move
-                r = await self.upload_file(event, path, filename, "root")
+                r = await self.upload_file(event, path, "root")
                 return await self.copy_file(r["id"], filename, folder_id, move=True)
             upload_url = r.headers.get("Location")
 
@@ -346,7 +247,7 @@ class GDrive:
                 speed = round(uploaded / diff, 2)
                 eta = round((filesize - uploaded) / speed, 2) * 1000
                 crnt_txt = (
-                    f"Uploading ```{filename}``` to **GDrive**...\n\n"
+                    f"Uploading `{filename}` to **GDrive**...\n\n"
                     + f"**Status:**  `{humanbytes(uploaded)}/{humanbytes(filesize)}` » `{percentage}%`\n"
                     + f"**Speed:**  `{humanbytes(speed)}/s`\n"
                     + f"**ETA:**  `{time_formatter(eta)}`"
@@ -372,26 +273,34 @@ async def gup2(event):
         return await event.eor(
             "`Reply to file or give its location to upload to Gdrive!`"
         )
+
     mone = await event.eor(get_string("com_1"))
     if isinstance(input_file, Message):
-        s_time = time.time()
-        dl = pyroDL(event=mone, source=input_file)
-        filename = await dl.download(auto_edit=False)
-        if isinstance(filename, Exception):
-            return await mone.edit(f"Error in downloading: `{filename}`")
-        tt = time_formatter((time.time() - s_time) * 1000)
-        await mone.edit(f"Downloaded to \n```{filename}```\n in {tt}..")
+        try:
+            filename, t_time = await tg_downloader(
+                media=input_file,
+                event=mone,
+                show_progress=True,
+            )
+        except Exception as exc:
+            LOGS.exception(exc)
+            return await mone.edit(f"**Error in downloading file:** `{exc}`")
+        tt = time_formatter(t_time * 1000)
+        await mone.edit(f"Downloaded to \n`{filename}`\n in {tt}..")
         await asyncio.sleep(2)
     else:
         filename = input_file
-    if not os.path.exists(filename):
+
+    if not (os.path.is_file(filename) and os.path.getsize(filename) != 0):
         return await mone.eor(
-            "`File Not found in local server. Give me a file path :((`", time=6
+            "`File Not found in local server or File Size is 0B.\n\n Give me a valid file path :((`",
+            time=6,
         )
+
     try:
         m_time = time.time()
         resp = await GD.upload_file(mone, filename)
-        text = "**GDrive Upload was Successful!** \n\n**File Name:**  ```{name}``` \n**Size:**  `{size}` \n**GDrive Link:**  [Click Here]({link}) \n**Time Taken:**  `{time_taken}`"
+        text = "**GDrive Upload was Successful!** \n\n**File Name:**  `{name}` \n**Size:**  `{size}` \n**GDrive Link:**  [Click Here]({link}) \n**Time Taken:**  `{time_taken}`"
         await asyncio.sleep(2)
         await mone.edit(
             text.format(
