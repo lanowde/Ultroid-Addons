@@ -18,15 +18,13 @@ from shazamio import Shazam
 from . import eor, get_string, mediainfo, ultroid_cmd
 
 
-shazam = Shazam()
-
-
-@ultroid_cmd(pattern="whichsong$")
-@ultroid_cmd(pattern="shazam$")
+@ultroid_cmd(pattern="(whichsong|shazam)$")
 async def song_recog(event):
     reply = await event.get_reply_message()
     if not (reply and mediainfo(reply.media) == "audio"):
         return await event.eor(get_string("whs_1"), time=5)
+
+    shazam = Shazam()
     xx = await event.eor(get_string("com_5"))
     path_to_song = await reply.download_media("resources/downloads/")
     await xx.edit(get_string("whs_2"))
