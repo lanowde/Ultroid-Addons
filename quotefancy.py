@@ -12,23 +12,35 @@
     Gets random quotes from QuoteFancy.com.
 """
 
+from quotefancy import get_quote
 from telethon.errors import ChatSendMediaForbiddenError
 
-from quotefancy import get_quote
-
-from . import ultroid_cmd, osremove
+from . import run_async, ultroid_cmd, get_string, osremove
 
 
-@ultroid_cmd(pattern="qfancy$")
+@run_async
+def generate(_type):
+    if _type == "img":
+        quote = get_quote(type=_type, download=True)
+    elif _type == "text":
+        quote = get_quote(type=_type)
+    return quote
+
+
+@ultroid_cmd(pattern="qfancy( -t)?$")
 async def quotefancy(e):
     mes = await e.eor(get_string("com_1"))
-    img = get_quote(type="img", download=True)
+    if bool(e.pattern_match.group(1)):
+        quote = await generate("text")
+        return await mes.edit(f"`{quote}`")
+
+    img = await generate("img")
     try:
         await e.client.send_file(e.chat_id, img, reply_to=e.reply_to_msg_id)
         osremove(img)
         await mes.delete()
     except ChatSendMediaForbiddenError:
-        quote = get_quote(type="text")
+        quote = await generate("text")
         await mes.edit(f"`{quote}`")
     except Exception as err:
         await mes.edit(f"**ERROR** - `{err}`")
