@@ -12,14 +12,17 @@ import time
 from mimetypes import guess_type
 from urllib.parse import parse_qs, urlencode
 
+import aiofiles
 from aiohttp import ClientSession
 from aiohttp.client_exceptions import ContentTypeError
 from telethon.tl.types import Message
 
 from . import (
     LOGS,
+    check_filename,
     get_string,
     humanbytes,
+    random_string,
     tg_downloader,
     time_formatter,
     udB,
@@ -28,6 +31,15 @@ from . import (
 
 
 class GDrive:
+    __slots__ = (
+        "base_url",
+        "client_id",
+        "client_secret",
+        "folder_id",
+        "scope",
+        "creds",
+    )
+
     def __init__(self):
         self.base_url = "https://www.googleapis.com/drive/v3"
         self.client_id = udB.get_key("GDRIVE_CLIENT_ID")
@@ -44,6 +56,7 @@ class GDrive:
                 "response_type": "code",
                 "scope": self.scope,
                 "access_type": "offline",
+                "prompt": "consent",
             }
         )
 
@@ -227,10 +240,9 @@ class GDrive:
         resp = None
         last_txt = ""
         start = time.time()
-        with open(path, mode="rb") as f:
+        async with aiofiles.open(path, mode="rb") as f:
             while filesize != uploaded:
-                trigger_count += 1
-                chunk_data = f.read(chunksize)
+                chunk_data = await f.read(chunksize)
                 headers = {
                     "Content-Length": str(len(chunk_data)),
                     "Content-Range": f"bytes {uploaded}-{uploaded + len(chunk_data) - 1}/{filesize}",
@@ -242,6 +254,9 @@ class GDrive:
                         data=chunk_data,
                         headers=headers,
                     )
+                trigger_count += 1
+                if trigger_count % 4 != 0:
+                    continue
                 diff = time.time() - start
                 percentage = round((uploaded / filesize) * 100, 2)
                 speed = round(uploaded / diff, 2)
@@ -252,14 +267,96 @@ class GDrive:
                     + f"**Speed:**  `{humanbytes(speed)}/s`\n"
                     + f"**ETA:**  `{time_formatter(eta)}`"
                 )
-                if trigger_count % 4 == 0 and last_txt != crnt_txt:
+                if last_txt != crnt_txt:
                     await event.edit(crnt_txt)
                     last_txt = crnt_txt
             return await resp.json()
 
+    @staticmethod
+    def extract_GD_ids(link):
+        if "uc?id=" in link:
+            # https://drive.google.com/uc?id=1c7dE6hiYnTKlyBnWV4HrdGMkAhun_FZY&export=download
+            spl = link.split("id=", maxsplit=1)[1]
+            return spl.split("&", maxsplit=1)[0]
+        elif "file/d/" in link:
+            # https://drive.google.com/file/d/1mFKVR1_eNOf279TD_KrAvkHOKPiOcW2Y/view?usp=drive_link
+            spl = link.split("file/d/", maxsplit=1)[1]
+            return spl.split("/view", maxsplit=1)[0]
+
+    async def download_file(
+        self,
+        event,
+        fileId: str,
+    ):
+        if time.time() > self.creds.get("expires_in"):
+            await self.refresh_access_token()
+        fileId = self.extract_GD_ids(fileId)
+        last_txt = ""
+        chunksize = 60 * 1024 * 1024  # 60MB
+        headers = {
+            "Authorization": "Bearer " + self.creds.get("access_token"),
+            "Content-Type": "application/json",
+        }
+        params = {
+            "supportsAllDrives": "true",
+            "includeItemsFromAllDrives": "true",
+            "fields": "id, name, mimeType, size",
+            "parents": [self.folder_id],
+        }
+        async with ClientSession() as client:
+            r = await client.get(
+                self.base_url + f"/files/{fileId}",
+                headers=headers,
+                params=params,
+            )
+            if r.status != 200:
+                try:
+                    js = await r.json()
+                except Exception:
+                    js = await r.text()
+                return False, js
+
+            resp = await r.json()
+
+        filename = resp.get("name", random_string(16, numbers=True))
+        filename = check_filename(f"resources/downloads/{filename}")
+        filesize = int(resp.get("size", 1))
+        downloaded = 0
+        trigger_count = 0
+        start = time.time()
+        async with aiofiles.open(filename, "wb") as f:
+            async with ClientSession() as client:
+                resp1 = await client.get(
+                    self.base_url + f"/files/{fileId}",
+                    headers=headers,
+                    params={"alt": "media", **params},
+                    timeout=None,
+                )
+                async for chunk in resp1.content.iter_chunked(chunksize):
+                    downloaded += await f.write(chunk)
+                    trigger_count += 1
+                    if trigger_count % 5 != 0:
+                        continue
+                    diff = time.time() - start
+                    percentage = round((downloaded / filesize) * 100, 2)
+                    speed = round(downloaded / diff, 2)
+                    eta = round((filesize - downloaded) / speed, 2) * 1000
+                    crnt_txt = (
+                        f"Downloading `{filename}` from GDrive...\n\n"
+                        + f"**Status:**  `{humanbytes(downloaded)}/{humanbytes(filesize)}` » `{percentage}%`\n"
+                        + f"**Speed:**  `{humanbytes(speed)}/s`\n"
+                        + f"**ETA:**  `{time_formatter(eta)}`"
+                    )
+                    if last_txt != crnt_txt:
+                        await event.edit(crnt_txt)
+                        trigger_count = 0
+                        last_txt = crnt_txt
+
+        return True, filename
+
 
 @ultroid_cmd(
-    pattern="g(up|dul)2( (.*)|$)",
+    pattern="gup2( (.*)|$)",
     fullsudo=True,
 )
 async def gup2(event):
@@ -268,7 +365,7 @@ async def gup2(event):
         return await event.eor(
             "`Credentials have not been added!... \n\nAdd GDRIVE_TOKEN to Use it..`"
         )
-    input_file = event.pattern_match.group(3) or await event.get_reply_message()
+    input_file = event.pattern_match.group(2) or await event.get_reply_message()
     if not input_file:
         return await event.eor(
             "`Reply to file or give its location to upload to Gdrive!`"
@@ -291,7 +388,7 @@ async def gup2(event):
     else:
         filename = input_file
 
-    if not (os.path.is_file(filename) and os.path.getsize(filename) != 0):
+    if not (os.path.isfile(filename) and os.path.getsize(filename) != 0):
         return await mone.eor(
             "`File Not found in local server or File Size is 0B.\n\n Give me a valid file path :((`",
             time=6,
@@ -300,8 +397,8 @@ async def gup2(event):
     try:
         m_time = time.time()
         resp = await GD.upload_file(mone, filename)
+        await asyncio.sleep(1.5)
         text = "**GDrive Upload was Successful!** \n\n**File Name:**  `{name}` \n**Size:**  `{size}` \n**GDrive Link:**  [Click Here]({link}) \n**Time Taken:**  `{time_taken}`"
-        await asyncio.sleep(2)
         await mone.edit(
             text.format(
                 name=resp.get("name"),
@@ -313,3 +410,30 @@ async def gup2(event):
     except Exception as exc:
         LOGS.exception(exc)
         await mone.edit(f"Exception occurred while uploading to gDrive: \n`{exc}`")
+
+
+@ultroid_cmd(
+    pattern="gdown2( (.*)|$)",
+)
+async def gdown2(e):
+    GD = GDrive()
+    match = e.pattern_match.group(2)
+    if not match:
+        return await e.eor("`Give GDrive Link to Download from!`")
+
+    file_id = GD.extract_GD_ids(match)
+    if not file_id:
+        return await e.eor("`Invalid GDrive Link given!?..?`")
+
+    eve = await e.eor(get_string("com_1"))
+    _start = time.time()
+    status, response = await GD.download_file(eve, match)
+    if not status:
+        LOGS.exception(response)
+        return await eve.edit(f"`Exception occurred while Downloading from gDrive...`")
+
+    source = f"[GDrive]({match})" if "https" in match else "GDrive"
+    size = humanbytes(os.path.getsize(response))
+    time_taken = time_formatter((time.time() - _start) * 1000)
+    text = f"**GDrive Download was Successful!** \n\n**Path:**  `{response}` \n**Size:**  `{size}` \n**Source:**  {source} \n**Time Taken:**  `{time_taken}`"
+    await eve.edit(text)
