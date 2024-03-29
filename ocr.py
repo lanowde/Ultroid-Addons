@@ -14,7 +14,6 @@
     text recognition service.
 """
 
-
 from telegraph import upload_file as uf
 
 from . import *

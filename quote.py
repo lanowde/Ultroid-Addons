@@ -12,7 +12,6 @@
     Make sticker quote without QuotlyBot
 """
 
-
 import json
 import os
 import random

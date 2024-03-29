@@ -38,7 +38,6 @@
     turns text to яц$їfч font
 """
 
-
 normiefont = [
     "a",
     "b",

@@ -16,7 +16,6 @@
    How to duck duck go...
 """
 
-
 from . import ultroid_cmd, async_searcher
 
 
