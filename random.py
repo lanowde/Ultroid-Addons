@@ -76,7 +76,7 @@ async def random_magic(event):
     elif match == "quote":
         text = f"**{req['data']['quote']}**\n\n~ {req['data']['author']}"
     elif match == "quotable":
-        text = f'`{req["content"]}`' + "~ `{req['author']}`"
+        text = f"`{req['content']}`" + "~ `{req['author']}`"
     elif match == "word":
         req = req[0]
         text = f"**Random Word**\n- `{req['word']}` : `{req['definition']}`"

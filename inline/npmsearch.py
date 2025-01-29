@@ -19,7 +19,7 @@ async def search_npm(event):
             [], switch_pm="Enter query to search", switch_pm_param="start"
         )
     data = await async_searcher(
-        f"https://registry.npmjs.com/-/v1/search?text={query.replace(' ','+')}&size=7",
+        f"https://registry.npmjs.com/-/v1/search?text={query.replace(' ', '+')}&size=7",
         re_json=True,
     )
     res = []

@@ -18,8 +18,6 @@ from telegraph import upload_file as uf
 
 from . import *
 
-TE = f"API not found, Please get it from ocr.space and set\n\ncommand `{HNDLR}setdb OCR_API your-api-key`"
-
 
 @ultroid_cmd(pattern="ocr ?(.*)")
 async def ocrify(ult):
@@ -28,6 +26,7 @@ async def ocrify(ult):
     msg = await ult.eor("`Processing..`")
     OAPI = udB.get_key("OCR_API")
     if not OAPI:
+        TE = f"API not found, Please get it from ocr.space and set\n\ncommand `{HNDLR}setdb OCR_API your-api-key`"
         return await msg.edit(TE)
     pat = ult.pattern_match.group(1)
     repm = await ult.get_reply_message()

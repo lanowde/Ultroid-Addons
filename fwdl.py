@@ -23,11 +23,12 @@ from . import asst, check_filename, eod, LOGS, random_string, ultroid_cmd, unix_
 
 def get_chat_and_msg_id(link):
     # Source: https://github.com/UsergeTeam/Userge/blob/7eef3d2bec25caa53e88144522101819cb6cb649/userge/plugins/misc/download.py#L76
-    TG_LINK_REGEX = r"^(?:(?:https?|tg):\/\/)?(?:www\.)?(?:t\.me\/|openmessage\?)(?:(?:c\/(\d+))|(\w+)|(?:user_id\=(\d+)))(?:\/|&message_id\=)(\d+)(?:\?single)?$"
+    TG_LINK_REGEX = r"^(?:(?:https?|tg):\/\/)?(?:www\.)?(?:t\.me\/|openmessage\?)(?:(?:c\/(\d+))|(\w+)|(?:user_id\=(\d+)))(?:\/|&message_id\=)(\d+)\/?(\d+)?(?:\?single)?$"
 
     if remgx := findall(TG_LINK_REGEX, link.strip()):
-        chat, msg_id = list(filter(bool, remgx[0]))
-        return chat, int(msg_id)
+        # chat_id / topic_id / msg_id
+        ids = tuple(filter(bool, remgx[0]))
+        return ids[0], int(ids[-1])
 
 
 def _parse(id):
@@ -38,7 +39,7 @@ def _parse(id):
 
 
 @ultroid_cmd(
-    pattern="fwdl(?: |$)(.*)",
+    pattern="fw(dl|)(?: |$)(.*)",
     fullsudo=True,
 )
 async def fwd_dlx(e):
@@ -119,7 +120,7 @@ async def copy_msg(msg, mymsg):
         media = await msg.download_media("resources/downloads/")
 
     try:
-        await asyncio.sleep(2)
+        await asyncio.sleep(1)
         await mymsg.edit("`Uploading ...`")
     except MessageNotModifiedError:
         pass
