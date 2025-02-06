@@ -44,7 +44,7 @@ def _parse(id):
 )
 async def fwd_dlx(e):
     single = False
-    _args = e.pattern_match.group(1)
+    _args = e.pattern_match.group(2)
     flags = unix_parser(_args or "")
     args = flags.args
     ghomst = await e.eor("...")
