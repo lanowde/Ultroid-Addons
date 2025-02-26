@@ -6,15 +6,12 @@
 # <https://www.github.com/TeamUltroid/Ultroid/blob/main/LICENSE/>.
 #
 
-
 """
 ✘ Commands Available -
 
 • `{i}ocr <language code><reply to a photo>`
     text recognition service.
 """
-
-from telegraph import upload_file as uf
 
 from . import *
 
@@ -36,8 +33,7 @@ async def ocrify(ult):
     atr = ""
     if pat:
         atr = f"&language={pat}"
-    tt = uf(dl)
-    li = "https://telegra.ph" + tt[0]
+    li = await Catbox(dl, temp=True)
     gr = await async_searcher(
         f"https://api.ocr.space/parse/imageurl?apikey={OAPI}{atr}&url={li}",
         re_json=True,

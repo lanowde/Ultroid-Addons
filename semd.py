@@ -37,7 +37,8 @@ async def pastee(filepath):
     ok, out = await get_paste(data)
     if not ok:
         return LOGS.warning(f"Error in pasting file: {filepath}", exc_info=True)
-    return f"<b>>> <a href='https://spaceb.in/{out}'>Pasted Here!</a></b> \n"
+    url = out["link"]
+    return f"<b>>> <a href='{url}'>Pasted Here!</a></b> \n"
 
 
 @ultroid_cmd(
