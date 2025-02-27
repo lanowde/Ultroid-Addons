@@ -34,7 +34,7 @@ def alt_send(plugin):
 async def pastee(filepath):
     with open(filepath) as f:
         data = f.read()
-    ok, out = await get_paste(data)
+    ok, out = await get_paste(data, "py")
     if not ok:
         return LOGS.warning(f"Error in pasting file: {filepath}", exc_info=True)
     url = out["link"]
