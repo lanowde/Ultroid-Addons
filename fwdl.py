@@ -14,15 +14,25 @@ from re import findall
 
 from telethon.errors.rpcerrorlist import (
     ChatForwardsRestrictedError,
+    FileReferenceExpiredError,
     MessageNotModifiedError,
 )
 
 from pyUltroid.custom._transfer import pyroUL
-from . import asst, check_filename, eod, LOGS, random_string, ultroid_cmd, unix_parser
+from . import (
+    asst,
+    check_filename,
+    eod,
+    LOGS,
+    random_string,
+    ultroid_cmd,
+    ultroid_bot,
+    unix_parser,
+)
 
 
 def get_chat_and_msg_id(link):
-    # Source: https://github.com/UsergeTeam/Userge/blob/7eef3d2bec25caa53e88144522101819cb6cb649/userge/plugins/misc/download.py#L76
+    # inspiration: https://github.com/UsergeTeam/Userge/blob/7eef3d2bec25caa53e88144522101819cb6cb649/userge/plugins/misc/download.py#L76
     TG_LINK_REGEX = r"^(?:(?:https?|tg):\/\/)?(?:www\.)?(?:t\.me\/|openmessage\?)(?:(?:c\/(\d+))|(\w+)|(?:user_id\=(\d+)))(?:\/|&message_id\=)(\d+)\/?(\d+)?(?:\?single)?$"
 
     if remgx := findall(TG_LINK_REGEX, link.strip()):
@@ -69,7 +79,8 @@ async def fwd_dlx(e):
 
     media_only = "m" in flags.kwargs
     chat = _parse(arg1[0])
-    await ultroid.get_entity(await e.client.parse_id(chat))
+    ents = int("-100" + str(chat)) if "/c" in args else chat
+    await e.client.get_entity(await e.client.get_input_entity(ents))
 
     if single:
         n = arg1[1]
@@ -79,7 +90,7 @@ async def fwd_dlx(e):
         if arg1[0] != arg2[0] or min_id > max_id:
             return await ghomst.edit("Check Order of links.")
 
-    async for x in ultroid.iter_messages(
+    async for x in ultroid_bot.iter_messages(
         chat,
         reverse=True,
         min_id=min_id,
@@ -96,11 +107,21 @@ async def fwd_dlx(e):
     await ghomst.try_delete()
 
 
-async def copy_msg(msg, mymsg):
+async def try_copy(msg, mymsg):
     try:
-        return await msg.copy(mymsg.chat_id, reply_to=mymsg.id)
+        await msg.copy(mymsg.chat_id, reply_to=mymsg.id)
     except ChatForwardsRestrictedError:
-        pass
+        return msg
+    except FileReferenceExpiredError:
+        msg = await msg.client.get_messages(msg.chat_id, ids=msg.id)
+        await asyncio.sleep(1)
+        return msg
+
+
+async def copy_msg(msg, mymsg):
+    msg = await try_copy(msg, mymsg)
+    if not msg:
+        return  # msg was copied already
 
     if not msg.media:
         await mymsg.client.send_message(mymsg.chat_id, msg.text)
@@ -120,7 +141,7 @@ async def copy_msg(msg, mymsg):
         media = await msg.download_media("resources/downloads/")
 
     try:
-        await asyncio.sleep(1)
+        await asyncio.sleep(2)
         await mymsg.edit("`Uploading ...`")
     except MessageNotModifiedError:
         pass
