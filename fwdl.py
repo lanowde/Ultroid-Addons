@@ -18,7 +18,8 @@ from telethon.errors.rpcerrorlist import (
     MessageNotModifiedError,
 )
 
-from pyUltroid.custom._transfer import pyroUL
+# from pyUltroid.custom._transfer import pyroUL
+from plugins.downloadupload import get_metadata
 from . import (
     asst,
     check_filename,
@@ -80,6 +81,8 @@ async def fwd_dlx(e):
     media_only = "m" in flags.kwargs
     chat = _parse(arg1[0])
     ents = int("-100" + str(chat)) if "/c" in args else chat
+
+    # evoking cache
     await e.client.get_entity(await e.client.get_input_entity(ents))
 
     if single:
@@ -100,8 +103,13 @@ async def fwd_dlx(e):
             continue
         elif media_only and not x.media:
             continue
-        if ghomst.client._bot and x.chat.username:
+        if (
+            ghomst.client._bot
+            and x.chat.username
+            and getattr(x.chat, "broadcast", False)
+        ):
             x = await asst.get_messages(x.chat.username, ids=x.id)
+
         await copy_msg(x, ghomst)
         await asyncio.sleep(3.5)
     await ghomst.try_delete()
@@ -136,22 +144,31 @@ async def copy_msg(msg, mymsg):
             message=f"Downloading {filename}...",
         )
         media = media[0].name
+        await asyncio.sleep(1)
+        thumb, attributes = await get_metadata(media, True)
+        s_stream = True
     else:
         await mymsg.edit(f"`Downloading {msg.message_link}...`")
         media = await msg.download_media("resources/downloads/")
+        thumb, attributes, s_stream = None, None, None
 
     try:
-        await asyncio.sleep(2)
+        await asyncio.sleep(1)
         await mymsg.edit("`Uploading ...`")
     except MessageNotModifiedError:
         pass
 
-    x = pyroUL(event=mymsg, _path=media)
-    await x.upload(
-        _log=False,
-        caption=msg.text,
-        reply_to=mymsg.id,
-        df=True,
-        auto_edit=False,
-        delete_file=True,
+    file, _ = await mymsg.client.fast_uploader(
+        media,
+        show_progress=True,
+        event=mymsg,
+        to_delete=True,
+    )
+    await mymsg.client.send_file(
+        mymsg.chat_id,
+        file,
+        caption=msg.text[:1023],
+        supports_streaming=s_stream,
+        thumb=thumb,
+        attributes=attributes,
     )
